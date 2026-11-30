@@ -30,7 +30,15 @@ from .catutils import parse_from_ds
 from .config import parse_config
 from .indicators import registry_from_collection
 from .spatial import Region, subset
-from .utils import CV, _xarray_defaults, get_cat_attrs, natural_sort, standardize_periods, vectorized_time_bounds_subset, xrfreq_to_timedelta
+from .utils import (
+    CV,
+    _xarray_defaults,
+    get_cat_attrs,
+    natural_sort,
+    standardize_periods,
+    vectorized_time_bounds_subset,
+    xrfreq_to_timedelta,
+)
 from .utils import ensure_correct_time as _ensure_correct_time
 
 
@@ -1019,12 +1027,11 @@ def get_warming_level_from_period(
     return out
 
 
-# TODO: better signature and docstring
-def get_period_from_warming_level_shiftbase(
+def get_period_from_warming_level_shiftbaseline(
     realization_sim: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
     realization_ref: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
     wl: float,
-    training_period: Sequence[str],
+    historical_period: Sequence[str],
     *,
     window: int = 20,
     tas_baseline_period: Sequence[str] | None = None,
@@ -1033,9 +1040,12 @@ def get_period_from_warming_level_shiftbase(
     return_central_year: bool = False,
 ):
     """
-    Find the period(s) when a given warming level is reached, using the shiftbase method.
+    Find the period(s) when a given warming level is reached, using the shiftbaseline method.
 
-    #TODO: add more to explain the shiftbase method here
+    The shift baseline method computes splits the computation of the GWL in two.
+    (1) Using the reference dataset, compute a GWL from the tas_baseline_period to
+    the historical period. (2) Using the simulation dataset, find the period when the GWL
+    (minus the GWL computed in step 1) is reached, using the historical period as the baseline.
 
     Parameters
     ----------
@@ -1056,7 +1066,7 @@ def get_period_from_warming_level_shiftbase(
     wl : float, np.ndarray
        Warming level(s).
        e.g. 2 for a global warming level of +2 degree Celsius above the mean temperature of the `tas_baseline_period`.
-    training_period : list of str
+    historical_period : list of str
        [start, end] of the period used to compute the warming level of the reference dataset.
     window : int
        Size of the rolling window in years over which to compute the warming level.
@@ -1081,21 +1091,23 @@ def get_period_from_warming_level_shiftbase(
         If `realization` is a sequence, the output will be of the same type,
         with values following the format indicated by `return_central_year`.
     """
-    # TODO: add warning if training_period is not length of window
-
-    # get the GWL of the ref btw training_period and tas_baseline_period
-    GWL_train_ref = get_warming_level_from_period(
-        realization_ref, training_period, tas_baseline_period=tas_baseline_period, ignore_member=ignore_member, tas_src=tas_src
+    # get the GWL of the ref btw historical_period and tas_baseline_period
+    GWL_ref = get_warming_level_from_period(
+        realization_ref,
+        historical_period,
+        tas_baseline_period=tas_baseline_period,
+        ignore_member=ignore_member,
+        tas_src=tas_src,
     )
 
     if isinstance(wl, list):
         wl = np.array(wl)
 
-    # get period of the sim when it reaches wl-GWL_train_ref from training_period
+    # get period of the sim when it reaches wl - GWL_ref from historical_period
     period_fut_sim = get_period_from_warming_level(
         realization_sim,
-        wl=wl - GWL_train_ref,
-        tas_baseline_period=training_period,
+        wl=wl - GWL_ref,
+        tas_baseline_period=historical_period,
         window=window,
         ignore_member=ignore_member,
         tas_src=tas_src,
@@ -1108,9 +1120,25 @@ def _wl_prep_infomodels(realization, ignore_member, fields):
     obs_cnst = {"experiment": "obs", "mip_era": "obs", "member": ""}
     if isinstance(realization, str):
         if realization == "obs-IPCC-AR6":
-            return [{"source": src} | obs_cnst for src in ["Berkeley-LowRes", "HadCRUT5", "Kadow2020", "NOAAGlobalTempv5"]]
+            return [
+                {"source": src} | obs_cnst
+                for src in [
+                    "Berkeley-LowRes",
+                    "HadCRUT5",
+                    "Kadow2020",
+                    "NOAAGlobalTempv5",
+                ]
+            ]
         if realization == "obs-IPCC-updated":
-            return [{"source": src} | obs_cnst for src in ["Berkeley-HighRes", "HadCRUT5", "Kadow2026", "NOAAGlobalTempv6"]]
+            return [
+                {"source": src} | obs_cnst
+                for src in [
+                    "Berkeley-HighRes",
+                    "HadCRUT5",
+                    "Kadow2026",
+                    "NOAAGlobalTempv6",
+                ]
+            ]
 
     if isinstance(realization, xr.Dataset | str | dict | pd.Series):
         reals = [realization]
@@ -1180,7 +1208,10 @@ def _wl_find_column(tas, model):
 
     candidates = mip & src & exp & mem
     if not candidates.any():
-        warnings.warn(f"No simulation fit the attributes of the input dataset ({model}).", stacklevel=2)
+        warnings.warn(
+            f"No simulation fit the attributes of the input dataset ({model}).",
+            stacklevel=2,
+        )
         return None
 
     if candidates.sum() > 1:
@@ -1254,16 +1285,29 @@ def subset_warming_level(
     if isinstance(wl, int | float):
         wl = [wl]
     if method == "standard":
-        # TODO: add warnings
-        kwargs.pop("training_period", None)
-        kwargs.pop("realization_ref", None)
+        if "historical_period" in kwargs:
+            warnings.warn(
+                "historical_period is not needed for method='standard'. It will be ignored.",
+                stacklevel=2,
+            )
+            kwargs.pop("historical_period")
+        if "realization_ref" in kwargs:
+            warnings.warn(
+                "realization_ref is not needed for method='standard'. It will be ignored.",
+                stacklevel=2,
+            )
+            kwargs.pop("realization_ref")
         get_period_func = partial(get_period_from_warming_level, return_central_year=False, **kwargs)
-    elif method == "shiftbase":
-        if "training_period" not in kwargs or "realization_ref" not in kwargs:
-            raise ValueError("training_period and realization_ref must be provided when using method='shiftbase'.")
-        get_period_func = partial(get_period_from_warming_level_shiftbase, return_central_year=False, **kwargs)
+    elif method == "shiftbaseline":
+        if "historical_period" not in kwargs or "realization_ref" not in kwargs:
+            raise ValueError("historical_period and realization_ref must be provided when using method='shiftbaseline'.")
+        get_period_func = partial(
+            get_period_from_warming_level_shiftbaseline,
+            return_central_year=False,
+            **kwargs,
+        )
     else:
-        raise ValueError(f"Invalid method '{method}'. Choose either 'standard' or 'shiftbase'.")
+        raise ValueError(f"Invalid method '{method}'. Choose either 'standard' or 'shiftbaseline'.")
 
     # Creating the warminglevel coordinate
     if isinstance(wl_dim, str):  # a non-empty string
@@ -1317,7 +1361,13 @@ def subset_warming_level(
             vectorize=True,
         )
         bounds = bounds.astype(float).where(~wl_not_reached)
-        ds_wl = vectorized_time_bounds_subset(ds, bounds, size=window, bnd_dim="wl_bounds", bnd_coord="warminglevel_bounds")
+        ds_wl = vectorized_time_bounds_subset(
+            ds,
+            bounds,
+            size=window,
+            bnd_dim="wl_bounds",
+            bnd_coord="warminglevel_bounds",
+        )
     else:
         # Single sim, single wl
         start_yr, end_yr = get_period_func(ds, wl=wl[0])
@@ -1341,7 +1391,7 @@ def subset_warming_level(
     else:
         ds_wl.warminglevel.attrs.update(
             baseline=f"{tas_baseline_period[0]}-{tas_baseline_period[1]}",
-            long_name=f"Warming level for {window}-year periods since {tas_baseline_period[0]}-{tas_baseline_period[1]}",
+            long_name=f"Warming level for {window}-year periods since {tas_baseline_period[0]}-{tas_baseline_period[1]} with the {method} method",
         )
     return ds_wl
 
