@@ -547,6 +547,8 @@ def only_adjust(  # noqa: C901
         xsdba_adjust_args["group"] = xsdba.Grouper.from_kwargs(**group)["group"]
     elif isinstance(group, str):
         xsdba_adjust_args["group"] = xsdba.Grouper(group)
+    else:
+        xsdba_adjust_args["group"] = group
 
     with xclim_convert_units_to():
         if jitter_over is not None:
