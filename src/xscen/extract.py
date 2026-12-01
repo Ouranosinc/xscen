@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "extract_dataset",
     "get_period_from_warming_level",
+    "get_period_from_warming_level_shiftbaseline",
     "get_warming_level",
     "get_warming_level_from_period",
     "resample",
@@ -1063,6 +1064,9 @@ def get_period_from_warming_level_shiftbaseline(
        or "obs-IPCC-updated" to get the same ensemble but with updated sources.
     realization_ref : xr.Dataset, xr.DataArray, dict, str, Series or sequence of those
         Same as `realization_sim`, but for the dataset that is used as the reference.
+        It is also possible to put "obs-IPCC-AR6" ("Berkeley-LowRes","HadCRUT5","Kadow2020","NOAAGlobalTempv5")
+        or "obs-IPCC-updated" ("Berkeley-HighRes","HadCRUT5","Kadow2026","NOAAGlobalTempv6")
+        to get the average of multiple sources.
     wl : float, np.ndarray
        Warming level(s).
        e.g. 2 for a global warming level of +2 degree Celsius above the mean temperature of the `tas_baseline_period`.
@@ -1099,6 +1103,9 @@ def get_period_from_warming_level_shiftbaseline(
         ignore_member=ignore_member,
         tas_src=tas_src,
     )
+
+    if isinstance(GWL_ref, list):
+        GWL_ref = np.mean(GWL_ref)
 
     if isinstance(wl, list):
         wl = np.array(wl)
@@ -1265,9 +1272,13 @@ def subset_warming_level(
        must still exist in the global mean temperature dataset for the given simulation.
        Defaults to the same as `window`.
     method : str, optional
-         The method to use for finding the warming level period. #TODO: add more here.
+         The method to use for finding the warming level period.
+         If 'standard', it uses :py:func:`get_period_from_warming_level`.
+         If 'shiftbaseline', it uses :py:func:`get_period_from_warming_level`.
     **kwargs
-        Instructions on how to search for warming levels, passed to :py:func:`get_period_from_warming_level`.
+        Instructions on how to search for warming levels, passed to
+        :py:func:`get_period_from_warming_level` or
+        :py:func:`get_period_from_warming_level_shiftbaseline`.
 
     Returns
     -------

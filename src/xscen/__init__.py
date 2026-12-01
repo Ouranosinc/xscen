@@ -50,6 +50,7 @@ from .ensembles import *
 from .extract import (
     extract_dataset,
     get_period_from_warming_level,
+    get_period_from_warming_level_shiftbaseline,
     get_warming_level,
     get_warming_level_from_period,
     search_data_catalogs,

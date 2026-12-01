@@ -491,6 +491,34 @@ class TestGetWarmingLevel:
         wl2 = np.mean(xs.get_warming_level_from_period("obs-IPCC-updated", [1986, 2005]))
         assert np.round(wl2, 2) == 0.68
 
+    def test_shiftbaseline_sameref(self):
+        out = xs.get_period_from_warming_level("CMIP6_CanESM5_ssp585_r1i1p1f1", wl=3, window=30)
+
+        out1 = xs.get_period_from_warming_level_shiftbaseline(
+            realization_sim="CMIP6_CanESM5_ssp585_r1i1p1f1",
+            realization_ref="CMIP6_CanESM5_ssp585_r1i1p1f1",
+            historical_period=["1991", "2020"],
+            wl=3,
+            window=30,
+        )
+        assert out == out1
+
+    def test_shiftbaseline_1ref(self):
+        out = xs.get_period_from_warming_level_shiftbaseline(
+            realization_sim="CMIP6_CanESM5_ssp585_r1i1p1f1",
+            realization_ref="obs_Berkeley-LowRes_obs_",
+            historical_period=["1991", "2020"],
+            wl=3,
+            window=30,
+        )
+        assert out == ["2030", "2059"]
+
+    def test_shiftbaseline_manyrefs(self):
+        out = xs.get_period_from_warming_level_shiftbaseline(
+            realization_sim="CMIP6_CanESM5_ssp585_r1i1p1f1", realization_ref="obs-IPCC-updated", historical_period=["1991", "2020"], wl=3, window=30
+        )
+        assert out == ["2032", "2061"]
+
 
 class TestSubsetWarmingLevel:
     ds = timeseries(
