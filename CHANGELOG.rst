@@ -5,11 +5,11 @@ Changelog
 ..
     `Unreleased <https://github.com/Ouranosinc/xscen>`_ (latest)
     ------------------------------------------------------------
-    Contributors:
+    Contributors: Juliette Lavoie (:user:`juliettelavoie`)
 
     New features and enhancements
     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    * No change.
+    * New function ``xs.get_period_from_warming_level_shiftbaseline``. (:pull:`803`)
 
     Bug fixes
     ^^^^^^^^^
@@ -22,6 +22,7 @@ Changelog
     Internal changes
     ^^^^^^^^^^^^^^^^
     * No change.
+
 
 .. _changes_0.15.3:
 
