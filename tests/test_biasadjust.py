@@ -104,7 +104,7 @@ class TestTrain:
         with pytest.raises(ValueError):
             xs.train(self.dref, self.dhist, var=["tas", "pr"], period=["2001", "2002"])
 
-    def test_match_gwl(self):
+    def test_matchgwl(self):
         dref = timeseries(np.ones(365 * 3), variable="tas", start="2001-01-01", freq="D", as_dataset=True)
 
         dhist = timeseries(
@@ -138,7 +138,7 @@ class TestTrain:
             period=["2001", "2004"],
             method="Scaling",
             group="time",
-            match_gwl_args={"realization_ref": "obs-IPCC-AR6", "window": 3},
+            matchgwl_args={"realization_ref": "obs-IPCC-AR6", "window": 3},
         )
 
         assert out2.af.values[0] == -1.0
