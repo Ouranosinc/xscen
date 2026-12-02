@@ -1066,7 +1066,7 @@ def get_period_from_warming_level_shiftbaseline(
         Same as `realization_sim`, but for the dataset that is used as the reference.
         It is also possible to put "obs-IPCC-AR6" ("Berkeley-LowRes","HadCRUT5","Kadow2020","NOAAGlobalTempv5")
         or "obs-IPCC-updated" ("Berkeley-HighRes","HadCRUT5","Kadow2026","NOAAGlobalTempv6")
-        to get the average of multiple sources.
+        to get the median of multiple sources.
     wl : float, np.ndarray
        Warming level(s).
        e.g. 2 for a global warming level of +2 degree Celsius above the mean temperature of the `tas_baseline_period`.
@@ -1105,7 +1105,7 @@ def get_period_from_warming_level_shiftbaseline(
     )
 
     if isinstance(GWL_ref, list):
-        GWL_ref = np.mean(GWL_ref)
+        GWL_ref = np.median(GWL_ref)
 
     if isinstance(wl, list):
         wl = np.array(wl)
@@ -1310,6 +1310,7 @@ def subset_warming_level(
             )
             kwargs.pop("realization_ref")
         get_period_func = partial(get_period_from_warming_level, return_central_year=False, **kwargs)
+        GWL_ref = "undefined"
     elif method == "shiftbaseline":
         if "historical_period" not in kwargs or "realization_ref" not in kwargs:
             raise ValueError("historical_period and realization_ref must be provided when using method='shiftbaseline'.")
@@ -1318,6 +1319,7 @@ def subset_warming_level(
             return_central_year=False,
             **kwargs,
         )
+        GWL_ref = get_warming_level_from_period(**kwargs)
     else:
         raise ValueError(f"Invalid method '{method}'. Choose either 'standard' or 'shiftbaseline'.")
 
@@ -1403,6 +1405,7 @@ def subset_warming_level(
     else:
         ds_wl.warminglevel.attrs.update(
             baseline=f"{tas_baseline_period[0]}-{tas_baseline_period[1]}",
+            GWL_ref=GWL_ref,
             long_name=f"Warming level for {window}-year periods since {tas_baseline_period[0]}-{tas_baseline_period[1]} with the {method} method",
         )
     return ds_wl

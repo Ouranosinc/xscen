@@ -104,6 +104,49 @@ class TestTrain:
         with pytest.raises(ValueError):
             xs.train(self.dref, self.dhist, var=["tas", "pr"], period=["2001", "2002"])
 
+    def test_match_gwl(self):
+        dref = timeseries(np.ones(365 * 3), variable="tas", start="2001-01-01", freq="D", as_dataset=True)
+
+        dhist = timeseries(
+            np.concatenate([np.ones((365 * 3) + 1) * 2, np.ones((365 * 6) + 1)]),
+            variable="tas",
+            start="1995-01-01",
+            freq="D",
+            as_dataset=True,
+        )
+        dhist.attrs["cat:mip_era"] = "CMIP6"
+        dhist.attrs["cat:source"] = "CanESM5"
+        dhist.attrs["cat:experiment"] = "ssp585"
+        dhist.attrs["cat:member"] = "r1i1p1f1"
+
+        out1 = xs.train(
+            dref,
+            dhist,
+            var="tas",
+            period=["2001", "2004"],
+            method="Scaling",
+            group="time",
+        )
+
+        assert out1.af.values[0] == 0.0
+        assert out1.attrs["train_params"]["period"] == ["2001", "2004"]
+
+        out2 = xs.train(
+            dref,
+            dhist,
+            var="tas",
+            period=["2001", "2004"],
+            method="Scaling",
+            group="time",
+            match_gwl_args={"realization_ref": "obs-IPCC-AR6", "window": 3},
+        )
+
+        assert out2.af.values[0] == -1.0
+        assert (
+            out2.attrs["train_params"]["period"]
+            == "['2001', '2004'] for the reference and ['1995', '1997'] for the simulation following the Match-GWL method"
+        )
+
 
 class TestAdjust:
     dref = timeseries(
@@ -169,7 +212,7 @@ class TestAdjust:
         assert out.attrs["cat:id"] == "fake_id"
         assert re.fullmatch(
             r"DetrendedQuantileMapping\(group=Grouper\(name='time\.dayofyear', window=31, freq='D'\), kind='\+', "
-            r"adapt_freq_thresh=None(?:, [^)]*)?\)\.adjust\(sim, \) with xsdba_train_args: \{\}",
+            r"adapt_freq_thresh=None(?:, [^)]*)?\)\.adjust\(sim, \) with xsdba_train_args: \{\}, using the training period: \['2001', '2003'\]",
             out["tas"].attrs["bias_adjustment"],
         )
         assert out.time.dt.calendar == "noleap"
@@ -251,7 +294,8 @@ class TestAdjust:
             assert re.fullmatch(
                 r"DetrendedQuantileMapping\(group=Grouper\(name='time\.dayofyear', window=31, freq='D'\), kind='\+', "
                 r"adapt_freq_thresh='2 K'(?:, [^)]*)?\)\.adjust\(sim, detrend=<LoessDetrend>\) with xsdba_train_args: "
-                r"\{'adapt_freq_thresh': '2 K'\}, ref and hist were prepared with jitter_under_thresh\(<ref array>, <hist array>, "
+                r"\{'adapt_freq_thresh': '2 K'\}, using the training period: \['2001', '2003'\],"
+                r" ref and hist were prepared with jitter_under_thresh\(<ref array>, <hist array>, "
                 r"\{'thresh': '2 K'\}\) and jitter_over_thresh\(<ref array>, <hist array>, \{'upper_bnd': '3 K', 'thresh': '2 K'\}\)",
                 out_test.tas.attrs["bias_adjustment"],
             )

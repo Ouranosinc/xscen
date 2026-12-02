@@ -517,7 +517,7 @@ class TestGetWarmingLevel:
         out = xs.get_period_from_warming_level_shiftbaseline(
             realization_sim="CMIP6_CanESM5_ssp585_r1i1p1f1", realization_ref="obs-IPCC-updated", historical_period=["1991", "2020"], wl=3, window=30
         )
-        assert out == ["2032", "2061"]
+        assert out == ["2031", "2060"]
 
 
 class TestSubsetWarmingLevel:
