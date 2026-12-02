@@ -671,6 +671,34 @@ class TestSubsetWarmingLevel:
         ):
             xs.get_warming_level(["CMIP6_NorESM2-MM_ssp245_r1i1p1f1"], wl=2, tas_baseline_period=["1890", "1910"])
 
+    def test_shiftbaseline(self):
+        ds = timeseries(
+            np.tile(np.arange(1, 2), 70),
+            variable="tas",
+            start="2000-01-01",
+            freq="YS-JAN",
+            as_dataset=True,
+        ).assign_attrs(
+            {
+                "cat:mip_era": "CMIP6",
+                "cat:source": "CanESM5",
+                "cat:experiment": "ssp585",
+                "cat:member": "r1i1p1f1",
+            }
+        )
+
+        ds_sub = xs.subset_warming_level(
+            ds, method="shiftbaseline", realization_ref="obs-IPCC-updated", historical_period=["1991", "2020"], wl=[3], window=30
+        )
+
+        assert ds_sub.time.dt.year[0] == 2031
+        assert ds_sub.time.dt.year[-1] == 2060
+
+        assert ds_sub.warminglevel.attrs["long_name"] == "Global Warming Level since 1850-1900 with method shiftbaseline"
+        assert ds_sub.warminglevel.attrs["realization_ref"] == "obs-IPCC-updated"
+        assert ds_sub.warminglevel.attrs["historical_period"] == "1991-2020"
+        assert ds_sub.warminglevel.attrs["window"] == 30
+
 
 class TestResample:
     @pytest.mark.parametrize(

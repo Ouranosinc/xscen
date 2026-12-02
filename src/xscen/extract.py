@@ -1310,7 +1310,6 @@ def subset_warming_level(
             )
             kwargs.pop("realization_ref")
         get_period_func = partial(get_period_from_warming_level, return_central_year=False, **kwargs)
-        GWL_ref = "undefined"
     elif method == "shiftbaseline":
         if "historical_period" not in kwargs or "realization_ref" not in kwargs:
             raise ValueError("historical_period and realization_ref must be provided when using method='shiftbaseline'.")
@@ -1319,7 +1318,6 @@ def subset_warming_level(
             return_central_year=False,
             **kwargs,
         )
-        GWL_ref = get_warming_level_from_period(**kwargs)
     else:
         raise ValueError(f"Invalid method '{method}'. Choose either 'standard' or 'shiftbaseline'.")
 
@@ -1405,9 +1403,13 @@ def subset_warming_level(
     else:
         ds_wl.warminglevel.attrs.update(
             baseline=f"{tas_baseline_period[0]}-{tas_baseline_period[1]}",
-            GWL_ref=GWL_ref,
-            long_name=f"Warming level for {window}-year periods since {tas_baseline_period[0]}-{tas_baseline_period[1]} with the {method} method",
+            long_name=f"Global Warming Level since {tas_baseline_period[0]}-{tas_baseline_period[1]} with method {method}",
         )
+        for k, v in kwargs.items():
+            if isinstance(v, list):
+                v = f"{v[0]}-{v[1]}"
+            ds_wl.warminglevel.attrs.update({k: v})
+
     return ds_wl
 
 

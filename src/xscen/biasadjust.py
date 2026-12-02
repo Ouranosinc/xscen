@@ -63,7 +63,7 @@ def train(  # noqa: C901
     jitter_over: dict | None = None,
     align_on: str | None = "year",
     additive_space: dict | None = None,
-    match_gwl_args: dict | None = None,
+    matchgwl_args: dict | None = None,
 ) -> xr.Dataset:
     """
     Train a bias-adjustment.
@@ -106,7 +106,7 @@ def train(  # noqa: C901
         Finally, `from_additive_space` will be called on the output of `adjust`.
         The keys are the variable names, and the values are the arguments for `to_additive_space`.
         If given, `kind` in `xsdba_train_args` must be '+'.
-    match_gwl_args : dict, optional
+    matchgwl_args : dict, optional
         Use this argument to define the training on a Global Warming Level (GWL) instead of
         a period. The reference training period is defined by `period`. Its GWL is found
         with the ``get_warming_level_from_period`` function.
@@ -183,18 +183,18 @@ def train(  # noqa: C901
         ref = ref.convert_calendar(mincal, align_on=align_on)
 
     # match-gwl method
-    if match_gwl_args is not None:
-        realization_ref = match_gwl_args.pop("realization_ref", dref)
-        window = match_gwl_args.pop("window", 20)
+    if matchgwl_args is not None:
+        realization_ref = matchgwl_args.pop("realization_ref", dref)
+        window = matchgwl_args.pop("window", 20)
 
-        GWL_ref = get_warming_level_from_period(realization=realization_ref, period=period, **match_gwl_args)
+        GWL_ref = get_warming_level_from_period(realization=realization_ref, period=period, **matchgwl_args)
         if isinstance(GWL_ref, list):
             GWL_ref = np.median(GWL_ref)
         period_sim = get_period_from_warming_level(
             realization=dhist,
             wl=GWL_ref,
             window=window,
-            **match_gwl_args,
+            **matchgwl_args,
         )
         hist = hist.sel(time=slice(*period_sim))
 
