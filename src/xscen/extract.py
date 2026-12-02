@@ -1274,7 +1274,7 @@ def subset_warming_level(
     method : str, optional
          The method to use for finding the warming level period.
          If 'standard', it uses :py:func:`get_period_from_warming_level`.
-         If 'shiftbaseline', it uses :py:func:`get_period_from_warming_level`.
+         If 'shiftbaseline', it uses :py:func:`get_period_from_warming_level_shiftbaseline`.
          It is necessary to pass "historical_period" and "realization_ref" in the kwargs if using 'shiftbaseline'.
     **kwargs
         Instructions on how to search for warming levels, passed to
