@@ -74,7 +74,7 @@ lint: install-lint ## check style
 	python -m numpydoc lint src/xscen/**.py
 	python -m vulture src/xscen tests
 	codespell src/xscen tests docs
-	python -m deptry src
+	python -m deptry src/xscen
 	python -m yamllint --config-file=.yamllint.yaml src/xscen
 
 test: install-test ## run tests quickly with the default Python

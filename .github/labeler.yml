@@ -11,6 +11,8 @@
       - '.cruft.json'
       - '.editorconfig'
       - '.flake8'
+      - '.github/*.in'
+      - '.github/*.txt'
       - '.github/labeler.yml'
       - '.github/workflows/*.yml'
       - '.gitignore'
@@ -18,9 +20,8 @@
       - '.readthedocs.yml'
       - '.secrets.baseline'
       - '.yamllint.yaml'
-      - 'CI/**/*'
-      - 'Makefile'
       - 'docs/Makefile'
+      - 'Makefile'
       - 'tox.toml'
 
 # label 'docs' all documentation-related steps and files
