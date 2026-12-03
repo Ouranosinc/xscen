@@ -1031,7 +1031,7 @@ def get_warming_level_from_period(
 def get_period_from_warming_level_shiftbaseline(
     realization_sim: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
     realization_ref: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
-    wl: float,
+    wl: float | np.ndarray,
     historical_period: Sequence[str],
     *,
     window: int = 20,
@@ -1041,9 +1041,9 @@ def get_period_from_warming_level_shiftbaseline(
     return_central_year: bool = False,
 ):
     """
-    Find the period(s) when a given warming level is reached, using the shiftbaseline method.
+    Find the period(s) when a given warming level is reached, using the Shift-Baseline method.
 
-    The shift baseline method computes splits the computation of the GWL in two.
+    The shift baseline method splits the computation of the GWL in two.
     (1) Using the reference dataset, compute a GWL from the tas_baseline_period to
     the historical period. (2) Using the simulation dataset, find the period when the GWL
     (minus the GWL computed in step 1) is reached, using the historical period as the baseline.
@@ -1060,8 +1060,6 @@ def get_period_from_warming_level_shiftbaseline(
        'cat:mip_era', 'cat:experiment', 'cat:member',
        and either 'cat:source' for global models or 'cat:driving_model' for regional models.
        e.g. 'CMIP5_CanESM2_rcp85_r1i1p1'
-       Additionally, it can be "obs-IPCC-AR6" to get the exact same observational ensemble as used in the IPCC AR6 WG1 Chap1, Figure 1.12,
-       or "obs-IPCC-updated" to get the same ensemble but with updated sources.
     realization_ref : xr.Dataset, xr.DataArray, dict, str, Series or sequence of those
         Same as `realization_sim`, but for the dataset that is used as the reference.
         It is also possible to put "obs-IPCC-AR6" ("Berkeley-LowRes","HadCRUT5","Kadow2020","NOAAGlobalTempv5")
@@ -1095,7 +1093,7 @@ def get_period_from_warming_level_shiftbaseline(
         If `realization` is a sequence, the output will be of the same type,
         with values following the format indicated by `return_central_year`.
     """
-    # get the GWL of the ref btw historical_period and tas_baseline_period
+    # get the GWL of the ref between the historical_period and tas_baseline_period
     GWL_ref = get_warming_level_from_period(
         realization_ref,
         historical_period,
