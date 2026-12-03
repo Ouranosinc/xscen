@@ -808,7 +808,7 @@ def get_warming_level(*args, **kwargs) -> xr.Dataset | xr.DataArray | dict | pd.
 @parse_config
 def get_period_from_warming_level(  # noqa: C901
     realization: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
-    wl: float,
+    wl: float | np.ndarray,
     *,
     window: int = 20,
     tas_baseline_period: Sequence[str] | None = None,
@@ -1047,6 +1047,7 @@ def get_period_from_warming_level_shiftbaseline(
     (1) Using the reference dataset, compute a GWL from the tas_baseline_period to
     the historical period. (2) Using the simulation dataset, find the period when the GWL
     (minus the GWL computed in step 1) is reached, using the historical period as the baseline.
+    This method was used in Vautard et al., 2014 (http://dx.doi.org/10.1088/1748-9326/9/3/034006).
 
     Parameters
     ----------
@@ -1059,7 +1060,7 @@ def get_period_from_warming_level_shiftbaseline(
        Datasets should include the catalogue attributes (starting by "cat:") required to create such a string:
        'cat:mip_era', 'cat:experiment', 'cat:member',
        and either 'cat:source' for global models or 'cat:driving_model' for regional models.
-       e.g. 'CMIP5_CanESM2_rcp85_r1i1p1'
+       e.g. 'CMIP5_CanESM2_rcp85_r1i1p1'.
     realization_ref : xr.Dataset, xr.DataArray, dict, str, Series or sequence of those
         Same as `realization_sim`, but for the dataset that is used as the reference.
         It is also possible to put "obs-IPCC-AR6" ("Berkeley-LowRes","HadCRUT5","Kadow2020","NOAAGlobalTempv5")

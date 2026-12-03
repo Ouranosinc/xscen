@@ -378,6 +378,32 @@ class TestProduceHorizon:
             with pytest.raises(ValueError, match="No horizon could be computed. Check your inputs."):
                 xs.produce_horizon(self.ds, indicators=self.yaml_file, periods=[["1950", "1990"]])
 
+    def test_to_level_shiftbaseline(self):
+        ds = timeseries(
+            np.ones(365 * 70),
+            variable="tas",
+            start="2000-01-01",
+            freq="D",
+            as_dataset=True,
+        ).assign_attrs(
+            {
+                "cat:mip_era": "CMIP6",
+                "cat:source": "CanESM5",
+                "cat:experiment": "ssp585",
+                "cat:member": "r1i1p1f1",
+            }
+        )
+        out = xs.produce_horizon(
+            ds,
+            indicators=self.yaml_file,
+            warminglevels=dict(realization_ref="obs-IPCC-updated", historical_period=["1991", "2020"], method="shiftbaseline", wl=3, window=30),
+        )
+        assert out["horizon"].values == "+3Cvs1850-1900"
+        assert out["horizon"].attrs["long_name"] == "Global Warming Level since 1850-1900 with method shiftbaseline"
+        assert out["horizon"].attrs["realization_ref"] == "obs-IPCC-updated"
+        assert out["horizon"].attrs["historical_period"] == "1991-2020"
+        assert out["horizon"].attrs["window"] == 30
+
 
 class TestSpatialMean:
     # We test different longitude flavors : all < 0, crossing 0, all > 0
