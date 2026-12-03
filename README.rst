@@ -2,17 +2,17 @@
 xscen |logo|
 ============
 
-+----------------------------+-------------------------------------------------------+
-| Versions                   | |pypi| |conda|                                        |
-+----------------------------+-------------------------------------------------------+
-| Documentation and Support  | |docs| |versions|                                     |
-+----------------------------+-------------------------------------------------------+
-| Open Source                | |license| |ossf-score| |zenodo|                       |
-+----------------------------+-------------------------------------------------------+
-| Coding Standards           | |ruff| |prek| |pre-commit-ci| |ossf-bp| |fossa|       |
-+----------------------------+-------------------------------------------------------+
-| Development Status         | |status| |build| |coveralls|                          |
-+----------------------------+-------------------------------------------------------+
++----------------------------+------------------------------------------------------------+
+| Versions                   | |pypi| |conda|                                             |
++----------------------------+------------------------------------------------------------+
+| Documentation and Support  | |docs| |versions|                                          |
++----------------------------+------------------------------------------------------------+
+| Open Source                | |license| |ossf-score| |zenodo|                            |
++----------------------------+------------------------------------------------------------+
+| Coding Standards           | |ruff| |prek| |pre-commit-ci| |ossf-bp| |fossa| |zizmor|   |
++----------------------------+------------------------------------------------------------+
+| Development Status         | |status| |build| |coveralls|                               |
++----------------------------+------------------------------------------------------------+
 
 A climate change scenario-building analysis framework, built with `intake-esm` catalogs and `xarray`-based packages such as `xclim` and `xESMF`.
 
@@ -81,6 +81,11 @@ This package was created with Cookiecutter_ and the `Ouranosinc/cookiecutter-pyp
         :target: https://github.com/Ouranosinc/xscen
         :alt: xscen Logo
 
+..
+    .. |mypy| image:: https://www.mypy-lang.org/static/mypy_badge.svg
+            :target: https://mypy-lang.org/
+            :alt: mypy
+
 .. |ossf-bp| image:: https://bestpractices.coreinfrastructure.org/projects/9945/badge
         :target: https://bestpractices.coreinfrastructure.org/projects/9945
         :alt: Open Source Security Foundation Best Practices
@@ -116,3 +121,7 @@ This package was created with Cookiecutter_ and the `Ouranosinc/cookiecutter-pyp
 .. |zenodo| image:: https://zenodo.org/badge/DOI/10.5281/zenodo.7897542.svg
         :target: https://doi.org/10.5281/zenodo.7897542
         :alt: Zenodo DOI
+
+.. |zizmor| image:: https://img.shields.io/badge/%F0%9F%8C%88-zizmor-white?labelColor=white
+        :target: https://zizmor.sh/
+        :alt: zizmor
