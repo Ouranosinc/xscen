@@ -7,21 +7,17 @@ import re
 import warnings
 from collections.abc import Callable, Sequence
 from copy import deepcopy
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import xarray as xr
 import xclim as xc
+import xclim.indicators.convert as convert
 from intake_esm.derived import DerivedVariableRegistry
 from scipy.interpolate import interp1d
 from xclim.core.calendar import compare_offsets
-
-
-try:
-    import xclim.indicators.convert as convert
-except ImportError:  # FIXME: Remove when we pin xclim >= 0.58
-    import xclim.indicators.atmos as convert
 
 from .catalog import (
     ID_COLUMNS,
@@ -32,9 +28,17 @@ from .catalog import (
 )
 from .catutils import parse_from_ds
 from .config import parse_config
-from .indicators import load_xclim_module, registry_from_module
+from .indicators import registry_from_collection
 from .spatial import Region, subset
-from .utils import CV, _xarray_defaults, get_cat_attrs, natural_sort, standardize_periods, vectorized_time_bounds_subset, xrfreq_to_timedelta
+from .utils import (
+    CV,
+    _xarray_defaults,
+    get_cat_attrs,
+    natural_sort,
+    standardize_periods,
+    vectorized_time_bounds_subset,
+    xrfreq_to_timedelta,
+)
 from .utils import ensure_correct_time as _ensure_correct_time
 
 
@@ -44,6 +48,7 @@ logger = logging.getLogger(__name__)
 __all__ = [
     "extract_dataset",
     "get_period_from_warming_level",
+    "get_period_from_warming_level_shiftbaseline",
     "get_warming_level",
     "get_warming_level_from_period",
     "resample",
@@ -392,9 +397,11 @@ def resample(  # noqa: C901
         if all(v in ds for v in ["uas", "vas"]):
             uas, vas = ds.uas, ds.vas
         else:
-            uas, vas = convert.wind_vector_from_speed(ds.sfcWind, ds.sfcWindfromdir)
+            out = convert.wind_vector_from_speed(ds.sfcWind, ds.sfcWindfromdir)
+            uas = out["uas"]
+            vas = out["vas"]
         if "sfcWind" not in ds:
-            ds["sfcWind"], _ = convert.wind_speed_from_vector(uas=ds["uas"], vas=ds["vas"])
+            ds["sfcWind"] = convert.wind_speed_from_vector(uas=ds["uas"], vas=ds["vas"])["sfcWind"]
 
         # Resample first to find the average wind speed and components
         if weights is not None:
@@ -584,8 +591,7 @@ def search_data_catalogs(  # noqa: C901
     if allow_conversion:
         if conversion_yaml is None:
             conversion_yaml = Path(__file__).parent / "xclim_modules" / "conversions"
-        cat_kwargs = {"registry": registry_from_module(load_xclim_module(conversion_yaml))}
-
+        cat_kwargs = {"registry": registry_from_collection(xc.IndicatorCollection.from_yaml(conversion_yaml))}
     # Prepare a unique catalog to search from, with the DerivedCat added if required
     dfs = [
         dc.df.astype({col: dc.df[col].dtype.categories.dtype for col in dc.df.columns if isinstance(dc.df.dtypes[col], pd.CategoricalDtype)})
@@ -802,7 +808,7 @@ def get_warming_level(*args, **kwargs) -> xr.Dataset | xr.DataArray | dict | pd.
 @parse_config
 def get_period_from_warming_level(  # noqa: C901
     realization: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
-    wl: float,
+    wl: float | np.ndarray,
     *,
     window: int = 20,
     tas_baseline_period: Sequence[str] | None = None,
@@ -875,6 +881,12 @@ def get_period_from_warming_level(  # noqa: C901
         selected = "_".join([tas_sel[c].item() for c in FIELDS])
         msg = f"Computing warming level +{wl}°C for {model} from simulation: {selected}."
         logger.debug(msg)
+
+        # fail if baseline is incomplete
+        if tas_sel.sel(time=slice(*tas_baseline_period)).isnull().sum().values > 0:
+            raise ValueError(
+                f"Baseline period {tas_baseline_period!s} is incomplete for {selected}. Check the tas_src file or use a different baseline period.",
+            )
 
         # compute reference temperature for the warming and difference from reference
         yearly_diff = tas_sel - tas_sel.sel(time=slice(*tas_baseline_period)).mean()
@@ -1016,13 +1028,123 @@ def get_warming_level_from_period(
     return out
 
 
+def get_period_from_warming_level_shiftbaseline(
+    realization_sim: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
+    realization_ref: (xr.Dataset | xr.DataArray | dict | pd.Series | pd.DataFrame | str | list),
+    wl: float | np.ndarray,
+    historical_period: Sequence[str],
+    *,
+    window: int = 20,
+    tas_baseline_period: Sequence[str] | None = None,
+    ignore_member: bool = False,
+    tas_src: str | os.PathLike | None = None,
+    return_central_year: bool = False,
+):
+    """
+    Find the period(s) when a given warming level is reached, using the Shift-Baseline method.
+
+    The shift baseline method splits the computation of the GWL in two.
+    (1) Using the reference dataset, compute a GWL from the tas_baseline_period to
+    the historical period. (2) Using the simulation dataset, find the period when the GWL
+    (minus the GWL computed in step 1) is reached, using the historical period as the baseline.
+    This method was used in Vautard et al., 2014 (http://dx.doi.org/10.1088/1748-9326/9/3/034006).
+
+    Parameters
+    ----------
+    realization_sim : xr.Dataset, xr.DataArray, dict, str, Series or sequence of those
+       Model to be evaluated. Needs the four fields mip_era, source, experiment and member,
+       as a dict or in a Dataset's attributes.
+       Strings should follow this formatting: {mip_era}_{source}_{experiment}_{member}.
+       Lists of dicts, strings or Datasets are also accepted, in which case the output will be a dict.
+       Regex wildcards (.*) are accepted, but may lead to unexpected results.
+       Datasets should include the catalogue attributes (starting by "cat:") required to create such a string:
+       'cat:mip_era', 'cat:experiment', 'cat:member',
+       and either 'cat:source' for global models or 'cat:driving_model' for regional models.
+       e.g. 'CMIP5_CanESM2_rcp85_r1i1p1'.
+    realization_ref : xr.Dataset, xr.DataArray, dict, str, Series or sequence of those
+        Same as `realization_sim`, but for the dataset that is used as the reference.
+        It is also possible to put "obs-IPCC-AR6" ("Berkeley-LowRes","HadCRUT5","Kadow2020","NOAAGlobalTempv5")
+        or "obs-IPCC-updated" ("Berkeley-HighRes","HadCRUT5","Kadow2026","NOAAGlobalTempv6")
+        to get the median of multiple sources.
+    wl : float, np.ndarray
+       Warming level(s).
+       e.g. 2 for a global warming level of +2 degree Celsius above the mean temperature of the `tas_baseline_period`.
+    historical_period : list of str
+       [start, end] of the period used to compute the warming level of the reference dataset.
+    window : int
+       Size of the rolling window in years over which to compute the warming level.
+    tas_baseline_period : list, optional
+       [start, end] of the base period. The warming is calculated with respect to it. The default is ["1850", "1900"].
+    ignore_member : bool
+       Decides whether to ignore the member when searching for the model run in tas_csv.
+    tas_src : str, optional
+       Path to a netCDF of annual global mean temperature (tas) with an annual "time" dimension
+       and a "simulation" dimension with the following coordinates: "mip_era", "source", "experiment" and "member".
+       If None, it will default to data/IPCC_annual_global_tas.nc which was built from
+       the IPCC atlas data from  Iturbide et al., 2020 (https://doi.org/10.5194/essd-12-2959-2020)
+       and extra data for missing CMIP6 models and pilot models of CRCM5 and ClimEx.
+    return_central_year : bool
+        If True, the output will be a string representing the middle of the period, using IPCC conventions in the case of an even window (y-9, y+10).
+        If False (default), the output will be a list following the format ['start_yr', 'end_yr'].
+
+    Returns
+    -------
+    pd.Series or xr.DataArray or dict or list or str
+        If `realization` is not a sequence, the output will follow the format indicated by `return_central_year`.
+        If `realization` is a sequence, the output will be of the same type,
+        with values following the format indicated by `return_central_year`.
+    """
+    # get the GWL of the ref between the historical_period and tas_baseline_period
+    GWL_ref = get_warming_level_from_period(
+        realization_ref,
+        historical_period,
+        tas_baseline_period=tas_baseline_period,
+        ignore_member=ignore_member,
+        tas_src=tas_src,
+    )
+
+    if isinstance(GWL_ref, list):
+        GWL_ref = np.median(GWL_ref)
+
+    if isinstance(wl, list):
+        wl = np.array(wl)
+
+    # get period of the sim when it reaches wl - GWL_ref from historical_period
+    period_fut_sim = get_period_from_warming_level(
+        realization_sim,
+        wl=wl - GWL_ref,
+        tas_baseline_period=historical_period,
+        window=window,
+        ignore_member=ignore_member,
+        tas_src=tas_src,
+        return_central_year=return_central_year,
+    )
+    return period_fut_sim
+
+
 def _wl_prep_infomodels(realization, ignore_member, fields):
     obs_cnst = {"experiment": "obs", "mip_era": "obs", "member": ""}
     if isinstance(realization, str):
         if realization == "obs-IPCC-AR6":
-            return [{"source": src} | obs_cnst for src in ["Berkeley-LowRes", "HadCRUT5", "Kadow2020", "NOAAGlobalTempv5"]]
+            return [
+                {"source": src} | obs_cnst
+                for src in [
+                    "Berkeley-LowRes",
+                    "HadCRUT5",
+                    "Kadow2020",
+                    "NOAAGlobalTempv5",
+                ]
+            ]
         if realization == "obs-IPCC-updated":
-            return [{"source": src} | obs_cnst for src in ["Berkeley-HighRes", "HadCRUT5", "Kadow2026", "NOAAGlobalTempv6"]]
+            return [
+                {"source": src} | obs_cnst
+                for src in [
+                    "Berkeley-HighRes",
+                    "HadCRUT5",
+                    "Kadow2026",
+                    "NOAAGlobalTempv6",
+                ]
+            ]
 
     if isinstance(realization, xr.Dataset | str | dict | pd.Series):
         reals = [realization]
@@ -1092,7 +1214,10 @@ def _wl_find_column(tas, model):
 
     candidates = mip & src & exp & mem
     if not candidates.any():
-        warnings.warn(f"No simulation fit the attributes of the input dataset ({model}).", stacklevel=2)
+        warnings.warn(
+            f"No simulation fit the attributes of the input dataset ({model}).",
+            stacklevel=2,
+        )
         return None
 
     if candidates.sum() > 1:
@@ -1108,6 +1233,7 @@ def subset_warming_level(
     to_level: str = "warminglevel-{wl}vs{period0}-{period1}",
     wl_dim: str | bool = "+{wl}Cvs{period0}-{period1}",
     min_periods: int | None = None,
+    method: str = "standard",
     **kwargs,
 ) -> xr.Dataset | None:
     r"""
@@ -1144,8 +1270,15 @@ def subset_warming_level(
        If fewer years are available, `nan` is returned. This only concerns the subsetting, the full window
        must still exist in the global mean temperature dataset for the given simulation.
        Defaults to the same as `window`.
+    method : str, optional
+         The method to use for finding the warming level period.
+         If 'standard', it uses :py:func:`get_period_from_warming_level`.
+         If 'shiftbaseline', it uses :py:func:`get_period_from_warming_level_shiftbaseline`.
+         It is necessary to pass "historical_period" and "realization_ref" in the kwargs if using 'shiftbaseline'.
     **kwargs
-        Instructions on how to search for warming levels, passed to :py:func:`get_period_from_warming_level`.
+        Instructions on how to search for warming levels, passed to
+        :py:func:`get_period_from_warming_level` or
+        :py:func:`get_period_from_warming_level_shiftbaseline`.
 
     Returns
     -------
@@ -1162,6 +1295,30 @@ def subset_warming_level(
     min_periods = min_periods or window
     if isinstance(wl, int | float):
         wl = [wl]
+    if method == "standard":
+        if "historical_period" in kwargs:
+            warnings.warn(
+                "historical_period is not needed for method='standard'. It will be ignored.",
+                stacklevel=2,
+            )
+            kwargs.pop("historical_period")
+        if "realization_ref" in kwargs:
+            warnings.warn(
+                "realization_ref is not needed for method='standard'. It will be ignored.",
+                stacklevel=2,
+            )
+            kwargs.pop("realization_ref")
+        get_period_func = partial(get_period_from_warming_level, return_central_year=False, **kwargs)
+    elif method == "shiftbaseline":
+        if "historical_period" not in kwargs or "realization_ref" not in kwargs:
+            raise ValueError("historical_period and realization_ref must be provided when using method='shiftbaseline'.")
+        get_period_func = partial(
+            get_period_from_warming_level_shiftbaseline,
+            return_central_year=False,
+            **kwargs,
+        )
+    else:
+        raise ValueError(f"Invalid method '{method}'. Choose either 'standard' or 'shiftbaseline'.")
 
     # Creating the warminglevel coordinate
     if isinstance(wl_dim, str):  # a non-empty string
@@ -1184,14 +1341,17 @@ def subset_warming_level(
         # Vectorized subset (multiple sims, multiple wls or both)
 
         if "realization" in ds.coords:
-            bounds = get_period_from_warming_level(ds.realization, wl, return_central_year=False, **kwargs)
+            bounds = get_period_func(ds.realization, wl=wl)
             if len(wl) == 1:
                 bounds = bounds.expand_dims(warminglevel=wl_crd)
             else:
                 bounds = bounds.rename(wl="warminglevel").assign_coords(warminglevel=wl_crd)
         else:
             bounds = xr.DataArray(
-                get_period_from_warming_level(ds, wl, return_central_year=False, **kwargs),
+                get_period_func(
+                    ds,
+                    wl=wl,
+                ),
                 dims=("warminglevel", "wl_bounds"),
                 coords={"warminglevel": wl_crd, "wl_bounds": [0, 1]},
             )
@@ -1212,10 +1372,16 @@ def subset_warming_level(
             vectorize=True,
         )
         bounds = bounds.astype(float).where(~wl_not_reached)
-        ds_wl = vectorized_time_bounds_subset(ds, bounds, size=window, bnd_dim="wl_bounds", bnd_coord="warminglevel_bounds")
+        ds_wl = vectorized_time_bounds_subset(
+            ds,
+            bounds,
+            size=window,
+            bnd_dim="wl_bounds",
+            bnd_coord="warminglevel_bounds",
+        )
     else:
         # Single sim, single wl
-        start_yr, end_yr = get_period_from_warming_level(ds, wl=wl[0], return_central_year=False, **kwargs)
+        start_yr, end_yr = get_period_func(ds, wl=wl[0])
         # cut the window selected above and expand dims with wl_crd
         ds_wl = ds.sel(time=slice(start_yr, end_yr))
         wl_not_reached = (start_yr is None) or (ds_wl.time.size == 0) or ((ds_wl.time.dt.year[-1] - ds_wl.time.dt.year[0] + 1) < min_periods)
@@ -1236,8 +1402,13 @@ def subset_warming_level(
     else:
         ds_wl.warminglevel.attrs.update(
             baseline=f"{tas_baseline_period[0]}-{tas_baseline_period[1]}",
-            long_name=f"Warming level for {window}-year periods since {tas_baseline_period[0]}-{tas_baseline_period[1]}",
+            long_name=f"Global Warming Level since {tas_baseline_period[0]}-{tas_baseline_period[1]} with method {method}",
         )
+        for k, v in kwargs.items():
+            if isinstance(v, list):
+                v = f"{v[0]}-{v[1]}"
+            ds_wl.warminglevel.attrs.update({k: v})
+
     return ds_wl
 
 
@@ -1287,7 +1458,7 @@ def _dispatch_historical_to_future(catalog: DataCatalog, id_columns: list[str] |
     # "Same hist member" as in "each future realization stems from the same historical member"
 
     df = catalog.df.copy()
-    df["same_hist_member"] = df[sim_id_no_exp].apply(lambda row: "_".join(map(str, row.values)), axis=1)
+    df["same_hist_member"] = df[sim_id_no_exp].apply(lambda row: "_".join(row.fillna("nan").values.astype(str)), axis=1)
 
     new_lines = []
     for group in df.same_hist_member.unique():

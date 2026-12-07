@@ -250,16 +250,9 @@ class TestProduceHorizon:
         ds["tas"].values = ds["time"].dt.month
         ds["da"] = ds["tas"]
 
-        indicator_qs = xclim.core.indicator.Indicator.from_dict(
-            data={"base": "tg_min", "parameters": {"freq": "QS-DEC"}},
-            identifier="tg_min_qs",
-            module="tests",
-        )
-        indicator_ms = xclim.core.indicator.Indicator.from_dict(
-            data={"base": "tg_min", "parameters": {"freq": "MS"}},
-            identifier="tg_min_ms",
-            module="tests",
-        )
+        indicator_qs = xclim.atmos.tg_min.copy(var_name="tg_min_qs", parameters=dict(freq="QS-DEC"), register=False)
+
+        indicator_ms = xclim.atmos.tg_min.copy(var_name="tg_min_ms", parameters=dict(freq="MS"), register=False)
 
         indicators = [
             ("fit", xclim.indicators.generic.fit),
@@ -384,6 +377,32 @@ class TestProduceHorizon:
         with pytest.warns(UserWarning, match="is not fully covered by the input dataset."):
             with pytest.raises(ValueError, match="No horizon could be computed. Check your inputs."):
                 xs.produce_horizon(self.ds, indicators=self.yaml_file, periods=[["1950", "1990"]])
+
+    def test_to_level_shiftbaseline(self):
+        ds = timeseries(
+            np.ones(365 * 70),
+            variable="tas",
+            start="2000-01-01",
+            freq="D",
+            as_dataset=True,
+        ).assign_attrs(
+            {
+                "cat:mip_era": "CMIP6",
+                "cat:source": "CanESM5",
+                "cat:experiment": "ssp585",
+                "cat:member": "r1i1p1f1",
+            }
+        )
+        out = xs.produce_horizon(
+            ds,
+            indicators=self.yaml_file,
+            warminglevels=dict(realization_ref="obs-IPCC-updated", historical_period=["1991", "2020"], method="shiftbaseline", wl=3, window=30),
+        )
+        assert out["horizon"].values == "+3Cvs1850-1900"
+        assert out["horizon"].attrs["long_name"] == "Global Warming Level since 1850-1900 with method shiftbaseline"
+        assert out["horizon"].attrs["realization_ref"] == "obs-IPCC-updated"
+        assert out["horizon"].attrs["historical_period"] == "1991-2020"
+        assert out["horizon"].attrs["window"] == 30
 
 
 class TestSpatialMean:
