@@ -5,6 +5,7 @@ import logging
 import warnings
 from copy import deepcopy
 
+import numpy as np
 import xarray as xr
 import xclim as xc
 import xsdba
@@ -12,6 +13,7 @@ from xsdba.processing import from_additive_space, to_additive_space
 
 from .catutils import parse_from_ds
 from .config import parse_config
+from .extract import get_period_from_warming_level, get_warming_level_from_period
 from .utils import minimum_calendar, standardize_periods, xclim_convert_units_to
 
 
@@ -31,6 +33,8 @@ def _add_preprocessing_attr(scen, train_kwargs):
 
     scen.attrs["bias_adjustment"] += f" with xsdba_train_args: {train_kwargs['xsdba_train_args']}"
 
+    scen.attrs["bias_adjustment"] += f", using the training period: {train_kwargs['period']!s}"
+
     preproc = []
 
     if train_kwargs["jitter_under"] is not None:
@@ -44,7 +48,7 @@ def _add_preprocessing_attr(scen, train_kwargs):
 
 
 @parse_config
-def train(
+def train(  # noqa: C901
     dref: xr.Dataset,
     dhist: xr.Dataset,
     var: str | list[str],
@@ -59,6 +63,7 @@ def train(
     jitter_over: dict | None = None,
     align_on: str | None = "year",
     additive_space: dict | None = None,
+    matchgwl_args: dict | None = None,
 ) -> xr.Dataset:
     """
     Train a bias-adjustment.
@@ -101,6 +106,15 @@ def train(
         Finally, `from_additive_space` will be called on the output of `adjust`.
         The keys are the variable names, and the values are the arguments for `to_additive_space`.
         If given, `kind` in `xsdba_train_args` must be '+'.
+    matchgwl_args : dict, optional
+        Use this argument to define the training on a Global Warming Level (GWL) instead of
+        a period. The reference training period is defined by `period`. Its GWL is found
+        with the ``get_warming_level_from_period`` function.
+        The simulation period is then found with the `get_period_from_warming_level` function
+        using the GWL of the reference period. Use "realization_ref" key to specify the
+        reference realization to use with `get_warming_level_from_period`
+        and "window" key to specify the window to use with `get_period_from_warming_level`.
+        All other keys (e.g., "tas_src") will be passed to both functions.
 
     Returns
     -------
@@ -138,7 +152,10 @@ def train(
             dref[add_var] = to_additive_space(dref[add_var], **add_args)
             dhist[add_var] = to_additive_space(dhist[add_var], **add_args)
         if "kind" in xsdba_train_args and xsdba_train_args["kind"] != "+":
-            warnings.warn("`additive_space` was given, but `kind` in `xsdba_train_args` is not '+'.", stacklevel=2)
+            warnings.warn(
+                "`additive_space` was given, but `kind` in `xsdba_train_args` is not '+'.",
+                stacklevel=2,
+            )
 
     if len(var) == 1:
         ref = dref[var[0]]
@@ -156,11 +173,6 @@ def train(
     if method == "DetrendedQuantileMapping":
         xsdba_train_args.setdefault("nquantiles", 15)
 
-    # cut out the right period
-    period = standardize_periods(period, multiple=False)
-    hist = hist.sel(time=slice(*period))
-    ref = ref.sel(time=slice(*period))
-
     # convert calendar if necessary
     simcal = hist.time.dt.calendar
     refcal = ref.time.dt.calendar
@@ -169,6 +181,34 @@ def train(
         hist = hist.convert_calendar(mincal, align_on=align_on)
     if refcal != mincal:
         ref = ref.convert_calendar(mincal, align_on=align_on)
+
+    # match-gwl method
+    if matchgwl_args is not None:
+        realization_ref = matchgwl_args.pop("realization_ref", dref)
+        window = matchgwl_args.pop("window", 20)
+
+        GWL_ref = get_warming_level_from_period(realization=realization_ref, period=period, **matchgwl_args)
+        if isinstance(GWL_ref, list):
+            GWL_ref = np.median(GWL_ref)
+        period_sim = get_period_from_warming_level(
+            realization=dhist,
+            wl=GWL_ref,
+            window=window,
+            **matchgwl_args,
+        )
+        hist = hist.sel(time=slice(*period_sim))
+
+        # fake ref and hist having the same time period for xsdba
+        ref = ref.sel(time=slice(*period))
+        hist["time"] = ref["time"]
+        # for attrs
+        period = f"{period} for the reference and {period_sim} for the simulation following the Match-GWL method"
+
+    else:
+        # cut out the right period
+        period = standardize_periods(period, multiple=False)
+        hist = hist.sel(time=slice(*period))
+        ref = ref.sel(time=slice(*period))
 
     if isinstance(group, dict):
         # So we can specify window and add_dims in yaml.

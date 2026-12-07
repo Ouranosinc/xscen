@@ -2,13 +2,14 @@
 Changelog
 =========
 
+
 `Unreleased <https://github.com/Ouranosinc/xscen>`_ (latest)
 ------------------------------------------------------------
-Contributors: Pascal Bourgault (:user:`aulemahal`), Trevor James Smith (:user:`Zeitsperre`).
+Contributors: Pascal Bourgault (:user:`aulemahal`), Juliette Lavoie (:user:`juliettelavoie`), Trevor James Smith (:user:`Zeitsperre`).
 
 Changes
 ^^^^^^^
-* No change.
+* New function ``xs.get_period_from_warming_level_shiftbaseline``. (:pull:`803`)
 
 Fixes
 ^^^^^
@@ -50,6 +51,7 @@ Breaking changes
 Internal changes
 ^^^^^^^^^^^^^^^^
 * ``tox.toml`` now accepts a handful of environment variables for controlling versions of `xarray`, `xclim` and `xsdba` used in testing and CI. (:pull:`764`).
+
 
 .. _changes_0.15.3:
 
