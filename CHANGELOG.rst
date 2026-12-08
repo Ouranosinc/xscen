@@ -5,7 +5,7 @@ Changelog
 
 `Unreleased <https://github.com/Ouranosinc/xscen>`_ (latest)
 ------------------------------------------------------------
-Contributors: Pascal Bourgault (:user:`aulemahal`), Juliette Lavoie (:user:`juliettelavoie`).
+Contributors: Pascal Bourgault (:user:`aulemahal`), Juliette Lavoie (:user:`juliettelavoie`), Trevor James Smith (:user:`Zeitsperre`).
 
 Changes
 ^^^^^^^
@@ -14,6 +14,17 @@ Changes
 Fixes
 ^^^^^
 * Use xclim's new ``get_options`` to read metadata locales. (:issue:`759`, :pull:`800`).
+* A few warnings emitted from `pandas` and `xarray` during testing have been addressed in the code base and in tests. (:pull:`801`).
+
+Internal changes
+^^^^^^^^^^^^^^^^
+* Fast-forwarded the cookiecutter with the latest changes. (:pull:`801`):
+    * Several small documentation formatting issues have been addressed.
+    * Python CI dependencies are now found under `.github`.
+    * Documentation now suggests using Trusted Publisher by default.
+    * `AGENTS.md` and `AI_POLICY.md` have been updated to reflect recent policy changes.
+    * Development dependencies have been updated.
+    * `pyproject.toml` now sorts `[project]` closer to top of file.
 
 .. _changes_0.16.0:
 
