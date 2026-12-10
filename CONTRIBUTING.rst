@@ -33,7 +33,7 @@ Look through the GitHub issues for features. Anything tagged with "enhancement" 
 Write Documentation
 ~~~~~~~~~~~~~~~~~~~
 
-xscen could always use more documentation, whether as part of the official xscen docs, in docstrings, or even on the web in blog posts, articles, and such.
+``xscen`` could always use more documentation, whether as part of the official xscen docs, in docstrings, or even on the web in blog posts, articles, and such.
 
 Submit Feedback
 ~~~~~~~~~~~~~~~
@@ -59,8 +59,8 @@ Get Started!
 
     .. code-block:: console
 
-        conda install -n base conda-libmamba-solver
-        conda config --set solver libmamba
+        $ conda install -n base conda-libmamba-solver
+        $ conda config --set solver libmamba
 
     For more information, please see the following link: https://www.anaconda.com/blog/a-faster-conda-for-a-growing-community
 
@@ -70,126 +70,152 @@ Ready to contribute? Here's how to set up ``xscen`` for local development.
 
 #. First, clone the ``xscen`` repo locally.
 
-    * If you are not a ``xscen`` collaborator, first fork the ``xscen`` repo on GitHub, then clone your fork locally.
+   * If you are not a ``xscen`` collaborator, first fork the ``xscen`` repo on GitHub, then clone your fork locally.
 
-        .. code-block:: console
+   .. code-block:: console
 
-            git clone git@github.com:your_name_here/xscen.git
+       $ git clone git@github.com:your_name_here/xscen.git
 
-    * If you are a ``xscen`` collaborator, clone the ``xscen`` repo directly.
+   * If you are a ``xscen`` collaborator, clone the ``xscen`` repo directly.
 
-        .. code-block:: console
+   .. code-block:: console
 
-            git clone git@github.com:Ouranosinc/xscen.git
+       $ git clone git@github.com:Ouranosinc/xscen.git
 
 #. Install your local copy into a development environment. You can create a new Anaconda development environment with:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        conda env create -f environment-dev.yml
-        conda activate xscen-dev
-        make dev
+       $ conda env create -f environment-dev.yml
+       $ conda activate xscen-dev
+       $ make dev
 
-    If you are on Windows, replace the ``make dev`` command with the following:
+   If you are on Windows, replace the ``make dev`` command with the following:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        python -m pip install --group dev
-        python -m pip install --editable .
-        prek install
+       $ python -m pip install --group dev
+       $ python -m pip install --editable .
+       $ prek install
 
-    This installs ``xscen`` in an "editable" state, meaning that changes to the code are immediately seen by the environment. To ensure a consistent coding style, `make dev` also installs the ``pre-commit`` hooks to your local clone.
+   This installs ``xscen`` in an "editable" state, meaning that changes to the code are immediately seen by the environment. To ensure a consistent coding style, `make dev` also installs the ``pre-commit`` hooks to your local clone.
 
-    On commit, ``prek`` will will run ``pre-commit`` checks that ensure code quality checks are passing, perform automatic fixes if possible, and warn of violations that require intervention. If your commit fails the checks initially, simply fix the errors, re-add the files, and re-commit.
+   On commit, ``prek`` will will run ``pre-commit`` checks that ensure code quality checks are passing, perform automatic fixes if possible, and warn of violations that require intervention. If your commit fails the checks initially, simply fix the errors, re-add the files, and re-commit.
 
-    You can also run the hooks manually with:
+   You can also run the hooks manually with:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        prek run -a
+       $ prek run -a
 
-    If you want to skip the ``pre-commit`` hooks temporarily, you can pass the `--no-verify` flag to `$ git commit`.
+   If you want to skip the ``pre-commit`` hooks temporarily, you can pass the `--no-verify` flag to `$ git commit`.
+
+   Or, alternatively, you can check individual hooks manually with  `ruff`, `flake8`, `flake8-rst-docstrings`, `vulture`, `codespell`, `numpydoc`, `deptry`, and `yamllint`:
+
+   .. code-block:: console
+
+       # To install the necessary dependencies:
+       $ python -m pip install --group lint
+       # To run individual checks
+       $ python -m ruff check --quiet .
+       $ python -m flake8 --config=.flake8 src/ tests
+       $ python -m vulture src/xscen tests
+       $ codespell src/xscen tests docs
+       $ python -m numpydoc lint src/xscen/*.py
+       $ python -m deptry src
+       $ python -m yamllint --config-file=.yamllint.yaml src/xscen
+
+   ..   .. note::
+
+            `xscen` is fully type-checked with `mypy`_ (`ty`_).
+            If your contributions are failing this check, it means that the type definitions could be better defined.
+            For some guidance on how to do this, check the `mypy cheat sheet <https://mypy.readthedocs.io/en/stable/cheat_sheet_py3.html#cheat-sheet-py3>`_ for examples.
+            If you are adding a new but similar compute function or indicator, following typing conventions of other similar objects will usually address these issues.
+
+            .. _`mypy`: https://www.mypy-lang.org/
+            .. _`ty`: https://docs.astral.sh/ty/
 
 #. As xscen was installed in editable mode, we also need to compile the translation catalogs manually:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        make translate
+       $ make translate
 
 #. Create a branch for local development:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        git checkout -b name-of-your-bugfix-or-feature
+       $ git checkout -b name-of-your-bugfix-or-feature
 
-    Now you can make your changes locally.
+   Now you can make your changes locally.
 
 #. When you're done making changes, we **strongly** suggest running the tests in your environment or with the help of ``tox``:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        make lint
-        python -m pytest
-        # Or, to run multiple build tests
-        python -m tox
+       $ make lint
+       $ python -m pytest
+       # Or, to run multiple build tests
+       $ python -m tox
 
-    Alternatively, you can run the tests using `make`:
+   Alternatively, you can run the tests using `make`:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        make lint
-        make test
+       $ make lint
+       $ make test
 
-    Running `make lint` and `make test` demands that your runtime/dev environment have all necessary development dependencies installed.
+   Running `make lint` and `make test` demands that your runtime/dev environment have all necessary development dependencies installed.
 
    .. warning::
 
-        Due to some dependencies only being available via Anaconda/conda-forge or built from source, `tox`-based testing will only work if `ESMF <http://earthsystemmodeling.org/download/>`_ is available in your system path. This also requires that the `ESMF_VERSION` environment variable (matching the version of ESMF installed) be accessible within your shell as well (e.g.: `$ export ESMF_VERSION=8.5.0`).
+       Due to some dependencies only being available via Anaconda/conda-forge or built from source, `tox`-based testing will only work if `ESMF <http://earthsystemmodeling.org/download/>`_ is available in your system path.
+       This also requires that the `ESMF_VERSION` environment variable (matching the version of ESMF installed) be accessible within your shell as well (e.g.: `$ export ESMF_VERSION=8.5.0`).
 
 #. Commit your changes and push your branch to GitHub:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        git add .
-        git commit -m "Your detailed description of your changes."
-        git push origin name-of-your-bugfix-or-feature
+       $ git add .
+       $ git commit -s -m "Your detailed description of your changes."
+       $ git push origin name-of-your-bugfix-or-feature
 
-    If ``pre-commit`` hooks fail, try fixing the issues, re-staging the files to be committed, and re-committing your changes (or, if need be, you can skip them with `--no-verify` flag).
+   If ``pre-commit`` hooks fail, try fixing the issues, re-staging the files to be committed, and re-committing your changes (or, if need be, you can skip them with `--no-verify` flag).
 
 #. Submit a `Pull Request <https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/creating-a-pull-request>`_ through the GitHub website.
 
 #. If changes to your branch are made on GitHub, you can update your local branch with:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        git checkout name-of-your-bugfix-or-feature
-        git fetch
-        git pull origin name-of-your-bugfix-or-feature
+       $ git checkout name-of-your-bugfix-or-feature
+       $ git fetch
+       $ git pull origin name-of-your-bugfix-or-feature
 
-    If you have merge conflicts, you might need to replace `git pull` with `git merge` and resolve the conflicts manually.
-    Resolving conflicts from the command line can be tricky. If you are not comfortable with this, you can ignore the last command and instead use a GUI like PyCharm or Visual Studio Code to merge the remote changes and resolve the conflicts.
+   If you have merge conflicts, you might need to replace `git pull` with `git merge` and resolve the conflicts manually.
+   Resolving conflicts from the command line can be tricky. If you are not comfortable with this, you can ignore the last command and instead use a GUI like PyCharm or Visual Studio Code to merge the remote changes and resolve the conflicts.
 
 #. Before merging, your Pull Request will need to be based on the `main` branch of the  `xscen`` repository. If your branch is not up-to-date with the `main` branch, you can perform similar steps as above to update your branch:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        git checkout name-of-your-bugfix-or-feature
-        git fetch
-        git pull origin main
+       $ git checkout name-of-your-bugfix-or-feature
+       $ git fetch
+       $ git pull origin main
 
-    See the previous step for more information on resolving conflicts.
+   See the previous step for more information on resolving conflicts.
 
 #. When pushing your changes to your branch on GitHub, the documentation will automatically be tested to reflect the changes in your Pull Request. This build process can take several minutes at times. If you are actively making changes that affect the documentation and wish to save time, you can compile and test your changes beforehand locally with:
 
-    .. code-block:: console
+   .. code-block:: console
 
-        # To generate the html and open it in your browser
-        make docs
-        # To only generate the html
-        make autodoc
-        make -C docs html
-        # To simply test that the docs pass build checks
-        python -m tox -e docs
+       # To generate the html and open it in your browser
+       $ make docs
+       # To only generate the html
+       $ make autodoc
+       $ make -C docs html
+       # To simply test that the docs pass build checks
+       $ python -m tox -e docs
 
    .. note::
 
@@ -234,11 +260,15 @@ becomes:
 
 See also :py:func:`update_attr` for the special case where an attribute is updated using its previous version.
 
-Once the code is implemented and translatable strings are marked as such, we need to extract them and catalog them in the French translation map. From the root directory of xscen, run::
+Once the code is implemented and translatable strings are marked as such, we need to extract them and catalog them in the French translation map. From the root directory of xscen, run:
+
+.. code-block:: console
 
     $ make findfrench
 
-Then go edit ``xscen/xscen/data/fr/LC_MESSAGES/xscen.po`` with the correct French translations. Finally, run::
+Then go edit ``xscen/xscen/data/fr/LC_MESSAGES/xscen.po`` with the correct French translations. Finally, run:
+
+.. code-block:: console
 
     $ make translate
 
@@ -257,7 +287,24 @@ Before you submit a pull request, check that it meets these guidelines:
 
 #. The pull request should not break the templates.
 
-#. The pull request should work for all currently supported Python versions. Check the `pyproject.toml` or `tox.ini` files for the list of supported versions. We aim to follow the support and drop schedule of Python versions as recommended by the NumPy NEP calendar: https://numpy.org/neps/nep-0029-deprecation_policy.html
+#. The pull request should work for all currently supported Python versions. Check the `pyproject.toml` or `tox.toml` files for the list of supported versions.
+
+..
+    #. If you haven't already, ensure that you have read and agreed to the `Developer Certificate of Origin (DCO) <https://developercertificate.org/>`_, and that you have signed off on your commits using:
+
+       .. code-block:: console
+
+           $ git commit -s/--signoff
+
+       This will add a `Signed-off-by:` line to your commit message, which indicates that you agree to the DCO.
+
+.. warning::
+
+    Try to keep your contributions within the scope of the issue that you are addressing.
+    While it might be tempting to fix other aspects of the library as it comes up,
+    it's better to simply to flag the problems in case others are already working on it.
+
+    Consider adding a "**# TODO:**" or "**# FIXME:**" comment if the need arises.
 
 AI Assistance Notice
 --------------------
@@ -335,13 +382,13 @@ To run a subset of tests:
 
 .. code-block:: console
 
-    python -m pytest tests/test_xscen.py
+    $ python -m pytest tests/test_xscen.py
 
 You can also directly call a specific test class or test function using:
 
 .. code-block:: console
 
-    python -m pytest tests/test_xscen.py::TestClassName::test_function_name
+    $ python -m pytest tests/test_xscen.py::TestClassName::test_function_name
 
 For more information on running tests, see the `pytest documentation <https://docs.pytest.org/en/latest/usage.html>`_.
 
@@ -349,9 +396,9 @@ To run specific code style checks:
 
 .. code-block:: console
 
-    python -m ruff check src/xscen tests
-    python -m flake8 src/xscen tests
-    python -m numpydoc lint src/xscen/**.py
+    $ python -m ruff check src/xscen tests
+    $ python -m flake8 src/xscen tests
+    $ python -m numpydoc lint src/xscen/**.py
 
 To get ``ruff``, ``flake8`` (with the ``flake8-rst-docstrings`` plugin), and ``numpydoc``, simply install them with ``pip`` (or ``conda``) into your environment.
 
@@ -366,16 +413,20 @@ A reminder for the **maintainers** on how to deploy. This section is only releva
 
 #. Create a new branch from `main` (e.g. `release-0.2.0`).
 #. Update the `CHANGES.rst` file to change the `Unreleased` section to the current date.
-#. Bump the version in your branch to the next version (e.g. `v0.1.0 -> v0.2.0`)::
+#. Bump the version in your branch to the next version (e.g. `v0.1.0 -> v0.2.0`):
 
-    $ bump-my-version bump minor # In most cases, we will be releasing a minor version
-    $ git push
+   .. code-block:: console
+
+       $ bump-my-version bump minor # In most cases, we will be releasing a minor version
+       $ git push
 
 #. Create a pull request from your branch to `main`.
 #. Once the pull request is merged, create a new release on GitHub. On the main branch, run::
 
-    $ git tag v0.2.0
-    $ git push --tags
+   .. code-block:: console
+
+       $ git tag v0.2.0
+       $ git push --tags
 
    This will trigger a GitHub workflow to build the package and upload it to TestPyPI. At the same time, the GitHub workflow will create a draft release on GitHub. Assuming that the workflow passes, the final release can then be published on GitHub by finalizing the draft release.
 
@@ -394,12 +445,14 @@ The simple approach
 ~~~~~~~~~~~~~~~~~~~
 
 The simplest approach to packaging for general support (pip wheels) requires the following packages installed:
- * build
- * setuptools
- * twine
- * wheel
+* build
+* setuptools
+* twine
+* wheel
 
-From the command line on your Linux distribution, simply run the following from the clone's main dev branch::
+From the command line on your Linux distribution, simply run the following from the clone's main dev branch:
+
+.. code-block:: console
 
     # To build the packages (sources and wheel)
     $ python -m build --sdist --wheel
