@@ -66,9 +66,9 @@ jobs:
     strategy:
       fail-fast: false # FIXME: Remove before merging to 'main'
       matrix:
-        os: [ "ubuntu-latest" ]
+        os: [ 'ubuntu-latest' ]
+        python-version: [ "3.12", "3.13", "3.14" ]
         esmf-version: [ "8.9.1" ]
-        python-version: [ "3.11", "3.12", "3.13" ]
         include:
           - os: "macos-latest"
             esmf-version: "8.9.1"
