@@ -10,6 +10,7 @@ Contributors: Pascal Bourgault (:user:`aulemahal`), Juliette Lavoie (:user:`juli
 Changes
 ^^^^^^^
 * New function ``xs.get_period_from_warming_level_shiftbaseline``. (:pull:`803`)
+* In ``xs.utils.unstack_dates``, argument ``year_start_month`` has been replaced by ``year_anchor`` for managing year assignment to seasons crossing the year change. (:pull:`811`).
 
 Fixes
 ^^^^^
