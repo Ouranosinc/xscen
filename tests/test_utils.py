@@ -1062,7 +1062,7 @@ class TestUnstackDates:
             np.testing.assert_array_equal(out.season, ["january"])
 
     @pytest.mark.parametrize("freq", ["2MS", "QS-DEC", "YS-DEC"])
-    def test_winter(self, freq):
+    def test_year_anchor(self, freq):
         ds = timeseries(
             np.arange(1, 35),
             variable="tas",
@@ -1072,7 +1072,7 @@ class TestUnstackDates:
         )
         out = xs.utils.unstack_dates(ds)
         assert pd.Timestamp(str(out.time[0].values).split("T")[0]) == pd.Timestamp("2000-01-01")
-        out = xs.utils.unstack_dates(ds, year_start_month=12)
+        out = xs.utils.unstack_dates(ds, year_anchor="end")
         assert pd.Timestamp(str(out.time[0].values).split("T")[0]) == pd.Timestamp("2001-01-01")
 
     def test_coords(self):

@@ -15,6 +15,7 @@ from datetime import datetime
 from itertools import chain
 from pathlib import Path
 from types import ModuleType
+from typing import Literal
 
 import cftime
 import flox.xarray
@@ -1144,11 +1145,7 @@ def _unstack_doy(ds: xr.Dataset, new_dim: str | None):
 
 
 def unstack_dates(  # noqa: C901
-    ds: xr.Dataset,
-    seasons: dict[int, str] | None = None,
-    new_dim: str | None = None,
-    winter_starts_year: bool = False,
-    year_start_month: int = 1,
+    ds: xr.Dataset, seasons: dict[int, str] | None = None, new_dim: str | None = None, year_anchor: Literal["start", "end"] = "start"
 ):
     """
     Unstack a multi-season timeseries into a yearly axis and a season one.
@@ -1167,13 +1164,9 @@ def unstack_dates(  # noqa: C901
       The name of the new dimension.
       If None, the name is inferred from the frequency of the time axis.
       See notes.
-    winter_starts_year : bool, optional
-      Deprecated. Setting to True is the old way of passing `year_start_month=12`.
-    year_start_month : int, optional
-      Change on which month the year starts. If greater than 1, seasons/months between that and 12 (included)
-      are associated with the following year. Usually this is used as 12 with seasonal data, so that the DJF season is
-      associated with the next year, i.e. DJF made from [Dec 1980, Jan 1981, and Feb 1981] will be associated with the year 1981, not 1980.
-      Not used with daily data. Replaces `winter_starts_year`.
+    year_anchor : {'start', 'end'}
+      For multi-month seasons (QS, YS), this is how we choose which year to assign to a period
+      crossing the year change. Does nothing for monthly or daily inputs.
 
     Returns
     -------
@@ -1193,15 +1186,6 @@ def unstack_dates(  # noqa: C901
     - For ?YS, ?QS frequencies or ?MS with mult > 1, the new dimension is "season".
     - For MS, the new dimension is "month".
     """
-    if winter_starts_year:
-        warnings.warn(
-            "Since xscen 0.14, `winter_starts_year=True` has been deprecated in favor of `year_start_month=12`."
-            " It will be removed in a future release.",
-            FutureWarning,
-            stacklevel=1,
-        )
-        year_start_month = 12
-
     # Get some info about the time axis
     freq = xr.infer_freq(ds.time)
     if freq is None:
@@ -1214,6 +1198,7 @@ def unstack_dates(  # noqa: C901
     use_cftime = xr.coding.times.contains_cftime_datetimes(ds.time.variable)
     calendar = ds.time.dt.calendar
     mult, base, isstart, anchor = parse_offset(freq)
+    # Period length in months
 
     if base == "D":  # fast-track for daily
         return _unstack_doy(ds, new_dim)
@@ -1235,22 +1220,25 @@ def unstack_dates(  # noqa: C901
             seaname = f"annual-{anchor}"
         if mult > 1:
             seaname = f"{mult}{seaname}"
-        # Fast track for annual, if nothing more needs to be done.
-        if year_start_month == 1:
-            dso = ds.expand_dims({new_dim: [seaname]}).assign_coords(original_time=ds.time.expand_dims({new_dim: [seaname]}))
-            dso["time"] = xr.date_range(
-                f"{first.year}-01-01",
-                f"{last.year}-01-01",
-                freq=f"{mult}YS",
-                calendar=calendar,
-                use_cftime=use_cftime,
-            )
-            return dso
-        else:
-            seasons = seasons or {}
-            seasons.update({first.month: seaname})
 
-    if base == "M" and 12 % mult != 0:
+        dso = ds.expand_dims({new_dim: [seaname]}).assign_coords(original_time=ds.time.expand_dims({new_dim: [seaname]}))
+        start, end = first.year, last.year
+        if anchor != "JAN" and year_anchor == "end":
+            start += mult
+            end += mult
+
+        dso["time"] = xr.date_range(
+            f"{start:04d}-01-01",
+            f"{end:04d}-01-01",
+            freq=f"{mult}YS",
+            calendar=calendar,
+            use_cftime=use_cftime,
+        )
+        return dso
+
+    # Length of each period
+    N = {"M": 1, "Q": 3}[base] * mult
+    if 12 % N != 0:
         raise ValueError(f"Only periods that divide the year evenly are supported. Got {freq}.")
 
     # Guess the new season coordinate
@@ -1258,25 +1246,22 @@ def unstack_dates(  # noqa: C901
         if base == "Q" or (base == "M" and mult > 1):
             # Labels are the month initials
             months = np.array(list("JFMAMJJASOND"))
-            n = mult * {"M": 1, "Q": 3}[base]
-            seasons = {m: "".join(months[np.array(range(m - 1, m + n - 1)) % 12]) for m in np.unique(ds.time.dt.month)}
+            seasons = {m: "".join(months[np.array(range(m - 1, m + N - 1)) % 12]) for m in np.unique(ds.time.dt.month)}
         else:  # M or MS
             seasons = xr.coding.cftime_offsets._MONTH_ABBREVIATIONS
     else:
         # Only keep the entries for the months in the data
         seasons = {m: seasons[m] for m in np.unique(ds.time.dt.month)}
 
-    if year_start_month > 1:
-        # Sort season names from the beginning of the year
-        seas_list = [seasons[m] for m in sorted(seasons.keys()) if m >= year_start_month] + [
-            seasons[m] for m in sorted(seasons.keys()) if m < year_start_month
-        ]
-        # The year associated with each timestamp
-        years = ds.time.dt.year + xr.where(ds.time.dt.month >= year_start_month, 1, 0)
-    else:
-        # The ordered season names
-        seas_list = [seasons[month] for month in sorted(seasons.keys())]
-        years = ds.time.dt.year
+    # The ordered season names
+    seas_list = [seasons[month] for month in sorted(seasons.keys())]
+    # The year associated with each timestamp
+    years = ds.time.dt.year
+    if year_anchor == "end" and (bump_month := max(seasons.keys())) + N - 1 > 12:
+        # The last period crosses the year and we want to assign the year of the end
+        # That period becomes the first of the year
+        seas_list = [seas_list[-1]] + seas_list[:-1]
+        years = years + xr.where(ds.time.dt.month >= bump_month, 1, 0)
 
     # The goal here is to use `reshape()` instead of `unstack` to limit the number of dask operations.
     # Thus, the time axis must be properly constructed so that reshapes fits the final size.
