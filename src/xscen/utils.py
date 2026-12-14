@@ -1166,7 +1166,7 @@ def unstack_dates(  # noqa: C901
       See notes.
     year_anchor : {'start', 'end'}
       For multi-month seasons (QS, YS), this is how we choose which year to assign to a period
-      crossing the year change. Does nothing for monthly or daily inputs.
+      crossing the year change. Does nothing for monthly or daily inputs. See Notes.
 
     Returns
     -------
@@ -1185,6 +1185,14 @@ def unstack_dates(  # noqa: C901
     When `new_dim` is None, the new dimension name is inferred from the frequency:
     - For ?YS, ?QS frequencies or ?MS with mult > 1, the new dimension is "season".
     - For MS, the new dimension is "month".
+
+    By default, `year_anchor` is "start", which means a season is assigned to year where it begins. For example,
+    winter 1990-1991 (December 1990, January 1991 and February 1991) is assigned to 1990, i.e. to the same year
+    as it is already assigned before unstacking. If `year_anchor` is given as "end", it is shifted to 1992, which
+    is also reflected in the order of the new `season` coordinate (DJF now starts the year).
+
+    For yearly inputs, this means that `year_anchor` has no effect for `YS-JAN` but shifts the year by one for all other
+    anchors (ex: `YS-JUL`).
     """
     # Get some info about the time axis
     freq = xr.infer_freq(ds.time)
