@@ -3,10 +3,10 @@ import dask.array
 import geopandas as gpd
 import numpy as np
 import pytest
-import shapely as shp
 import xarray as xr
 import xclim as xc
 from shapely.geometry import Polygon
+from shapely.testing import assert_geometries_equal
 
 import xscen as xs
 from xscen.spatial import _estimate_grid_resolution, _load_lon_lat
@@ -506,7 +506,7 @@ def test_dataset_extent():
         as_dataset=True,
     )
     shape = xs.spatial.dataset_extent(ds)["shape"]
-    assert shape == shp.Polygon(([-9, -1], [-11, -1], [-11, 1], [-9, 1], [-9, -1]))
+    assert_geometries_equal(shape, Polygon(([-9, -1], [-11, -1], [-11, 1], [-9, 1], [-9, -1])), normalize=True)
 
 
 def test_rotate_vectors():
