@@ -1192,7 +1192,7 @@ def unstack_dates(  # noqa: C901
     is also reflected in the order of the new `season` coordinate (DJF now starts the year).
 
     For yearly inputs, this means that `year_anchor` has no effect for `YS-JAN` but shifts the year by one for all other
-    anchors (ex: `YS-JUL`).
+    anchors (e.g. `YS-JUL`).
     """
     # Get some info about the time axis
     freq = xr.infer_freq(ds.time)
