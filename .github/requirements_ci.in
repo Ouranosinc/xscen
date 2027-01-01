@@ -7,4 +7,4 @@ pip==26.2.2
 pydantic==2.13.5
 pylint==4.1.5
 tox-gh==1.8.0
-tox==4.67.17
+tox==4.71.1
